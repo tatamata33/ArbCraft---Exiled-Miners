@@ -1,6 +1,7 @@
 package com.arbcraft.exiledminers.events;
 
 import com.arbcraft.exiledminers.ArbCraftExiledMiners;
+import com.arbcraft.exiledminers.data.FoodCapacity;
 import com.arbcraft.exiledminers.data.LevelData;
 import com.arbcraft.exiledminers.data.LevelProgress;
 import com.arbcraft.exiledminers.data.Skill;
@@ -28,6 +29,7 @@ public final class TalentEvents {
             return;
         }
         LevelData data = LevelData.get(player.serverLevel());
+        updateFoodCapacity(player, data);
         updateMovement(player, data);
         if (player.tickCount % 20 == 0) {
             updateMiningAndFighting(player, data);
@@ -37,7 +39,13 @@ public final class TalentEvents {
 
     public static void applyTalents(ServerPlayer player, LevelData data) {
         updateMiningAndFighting(player, data);
+        updateFoodCapacity(player, data);
         updateMovement(player, data);
+    }
+
+    private static void updateFoodCapacity(ServerPlayer player, LevelData data) {
+        LevelData.Entry adventuring = data.getEntry(player.getUUID(), Skill.ADVENTURING);
+        ((FoodCapacity) player.getFoodData()).arbcraft$setFoodCapacity(FoodCapacity.fromAdventuring(adventuring));
     }
 
     static void rewardArrowKill(ServerPlayer player, LevelData data) {

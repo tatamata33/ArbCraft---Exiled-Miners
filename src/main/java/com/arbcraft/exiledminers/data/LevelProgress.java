@@ -14,7 +14,8 @@ import java.util.EnumMap;
 import java.util.Map;
 
 public final class LevelProgress {
-    public record View(LevelData.Entry progress, int requiredLevel, int bonus, int skillPoints) {
+    public record View(LevelData.Entry progress, int requiredLevel, int bonus, int skillPoints,
+                       int heartyAppetiteRequiredLevel) {
     }
 
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
@@ -24,6 +25,7 @@ public final class LevelProgress {
             ByteBufCodecs.VAR_INT, LevelData.Entry::level,
             ByteBufCodecs.VAR_INT, LevelData.Entry::xp,
             ByteBufCodecs.BOOL, LevelData.Entry::talentUnlocked,
+            ByteBufCodecs.BOOL, LevelData.Entry::heartyAppetiteUnlocked,
             LevelData.Entry::new);
 
     private static final StreamCodec<RegistryFriendlyByteBuf, View> CODEC = StreamCodec.composite(
@@ -31,6 +33,7 @@ public final class LevelProgress {
             ByteBufCodecs.VAR_INT, View::requiredLevel,
             ByteBufCodecs.VAR_INT, View::bonus,
             ByteBufCodecs.VAR_INT, View::skillPoints,
+            ByteBufCodecs.VAR_INT, View::heartyAppetiteRequiredLevel,
             View::new);
 
     private static final Map<Skill, DeferredHolder<AttachmentType<?>, AttachmentType<View>>> PROGRESS =
@@ -40,7 +43,8 @@ public final class LevelProgress {
         for (Skill skill : Skill.values()) {
             String id = skill == Skill.MINING ? "level_progress" : skill.id() + "_progress";
             PROGRESS.put(skill, ATTACHMENTS.register(id, () -> AttachmentType
-                    .builder(() -> new View(LevelData.Entry.INITIAL, 2, 0, 0))
+                    .builder(() -> new View(LevelData.Entry.INITIAL, 2, 0, 0,
+                            skill == Skill.ADVENTURING ? TalentConfig.DEFAULT_HEARTY_APPETITE_LEVEL : 0))
                     .sync((holder, recipient) -> holder == recipient, CODEC)
                     .build()));
         }
@@ -53,7 +57,8 @@ public final class LevelProgress {
     public static void sync(ServerPlayer player, LevelData data, Skill skill) {
         AttachmentType<View> attachment = attachment(skill);
         View view = new View(data.getEntry(player.getUUID(), skill),
-                TalentConfig.requiredLevel(skill), TalentConfig.bonus(skill), data.skillPoints(player.getUUID()));
+                TalentConfig.requiredLevel(skill), TalentConfig.bonus(skill), data.skillPoints(player.getUUID()),
+                skill == Skill.ADVENTURING ? TalentConfig.heartyAppetiteRequiredLevel() : 0);
         if (!view.equals(player.getExistingDataOrNull(attachment))) {
             player.setData(attachment, view);
         }

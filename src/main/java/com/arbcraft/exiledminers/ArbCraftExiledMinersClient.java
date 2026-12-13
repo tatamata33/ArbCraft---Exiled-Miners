@@ -3,6 +3,7 @@ package com.arbcraft.exiledminers;
 import com.arbcraft.exiledminers.client.TalentScreen;
 import com.arbcraft.exiledminers.client.PyramidGuardianRenderer;
 import com.arbcraft.exiledminers.client.UpgradeBenchScreen;
+import com.arbcraft.exiledminers.data.FoodCapacity;
 import com.arbcraft.exiledminers.data.LevelData;
 import com.arbcraft.exiledminers.data.LevelProgress;
 import com.arbcraft.exiledminers.data.Skill;
@@ -15,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.food.FoodConstants;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -95,8 +97,13 @@ public class ArbCraftExiledMinersClient {
     }
 
     @SubscribeEvent
-    static void openTalents(ClientTickEvent.Post event) {
+    static void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null) {
+            LevelProgress.View adventuring = minecraft.player.getExistingDataOrNull(LevelProgress.attachment(Skill.ADVENTURING));
+            int capacity = adventuring == null ? FoodConstants.MAX_FOOD : FoodCapacity.fromAdventuring(adventuring.progress());
+            ((FoodCapacity) minecraft.player.getFoodData()).arbcraft$setFoodCapacity(capacity);
+        }
         while (OPEN_TALENTS.consumeClick()) {
             if (minecraft.player != null && minecraft.screen == null) {
                 minecraft.setScreen(new TalentScreen());
@@ -117,7 +124,22 @@ public class ArbCraftExiledMinersClient {
             if (view != null) {
                 renderSkill(graphics, minecraft, skill, view.progress(), y);
                 y += 27;
+                if (skill == Skill.ADVENTURING) {
+                    renderFoodCapacity(graphics, minecraft, view.progress());
+                }
             }
+        }
+    }
+
+    private static void renderFoodCapacity(GuiGraphics graphics, Minecraft minecraft, LevelData.Entry adventuring) {
+        int capacity = FoodCapacity.fromAdventuring(adventuring);
+        if (capacity > FoodConstants.MAX_FOOD && minecraft.gameMode != null && minecraft.gameMode.canHurtPlayer()
+                && minecraft.getCameraEntity() == minecraft.player) {
+            Component food = Component.translatable("arbcraftexiledminers.talent.hearty_appetite.hud",
+                    minecraft.player.getFoodData().getFoodLevel(), capacity);
+            int right = graphics.guiWidth() / 2 + 91;
+            graphics.drawString(minecraft.font, food, right - minecraft.font.width(food),
+                    graphics.guiHeight() - 59, 0xFFFFD780);
         }
     }
 

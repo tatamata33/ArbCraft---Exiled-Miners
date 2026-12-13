@@ -15,13 +15,16 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class TalentScreen extends Screen {
     private static final String TEXT = "arbcraftexiledminers.talent.";
-    private static final int PANEL_HEIGHT = 178;
+    private static final int PANEL_HEIGHT = 200;
     private static final int GOLD = 0xFFFFCF78;
     private static final int TEXT_COLOR = 0xFFF1F2F4;
     private static final int MUTED = 0xFFB4BDC8;
     private static final Skill[] SKILLS = Skill.values();
 
     private Skill selected = Skill.MINING;
+    private boolean heartyAppetite;
+    private Button wellFedTab;
+    private Button heartyAppetiteTab;
     private Button unlockButton;
     private final Button[] tabs = new Button[SKILLS.length];
     private int left;
@@ -45,14 +48,21 @@ public final class TalentScreen extends Screen {
         }
         addRenderableWidget(Button.builder(Component.literal("×"), button -> onClose())
                 .bounds(left + panelWidth - 26, top + 8, 16, 16).build());
+        int talentTabWidth = (panelWidth - 24) / 2;
+        wellFedTab = addRenderableWidget(Button.builder(Component.translatable(TEXT + "adventuring.name"),
+                        button -> selectAdventuringTalent(false))
+                .bounds(left + 10, top + 83, talentTabWidth, 20).build());
+        heartyAppetiteTab = addRenderableWidget(Button.builder(Component.translatable(TEXT + "hearty_appetite.name"),
+                        button -> selectAdventuringTalent(true))
+                .bounds(left + 14 + talentTabWidth, top + 83, talentTabWidth, 20).build());
         unlockButton = addRenderableWidget(Button.builder(Component.empty(), button -> {
                     LevelProgress.View view = currentView();
                     if (view != null) {
-                        boolean spendPoint = view.progress().level() < view.requiredLevel();
-                        PacketDistributor.sendToServer(new UnlockTalentPayload(selected.ordinal(), spendPoint));
+                        boolean spendPoint = view.progress().level() < requiredLevel(view);
+                        PacketDistributor.sendToServer(new UnlockTalentPayload(selected.ordinal(), heartyAppetite, spendPoint));
                     }
                 })
-                .bounds(width / 2 - 76, top + 145, 152, 20).build());
+                .bounds(width / 2 - 76, top + 168, 152, 20).build());
         select(selected);
     }
 
@@ -61,6 +71,15 @@ public final class TalentScreen extends Screen {
         for (int i = 0; i < SKILLS.length; i++) {
             tabs[i].active = SKILLS[i] != selected;
         }
+        wellFedTab.visible = selected == Skill.ADVENTURING;
+        heartyAppetiteTab.visible = wellFedTab.visible;
+        selectAdventuringTalent(wellFedTab.visible && heartyAppetite);
+    }
+
+    private void selectAdventuringTalent(boolean selectHeartyAppetite) {
+        heartyAppetite = selectHeartyAppetite;
+        wellFedTab.active = heartyAppetite;
+        heartyAppetiteTab.active = !heartyAppetite;
         refreshButton();
     }
 
@@ -71,19 +90,27 @@ public final class TalentScreen extends Screen {
 
     private void refreshButton() {
         LevelProgress.View view = currentView();
-        unlockButton.active = view != null && !view.progress().talentUnlocked()
-                && (view.progress().level() >= view.requiredLevel() || view.skillPoints() > 0);
+        unlockButton.active = view != null && !unlocked(view.progress())
+                && (view.progress().level() >= requiredLevel(view) || view.skillPoints() > 0);
         if (view == null) {
             unlockButton.setMessage(Component.translatable(TEXT + "loading"));
-        } else if (view.progress().talentUnlocked()) {
+        } else if (unlocked(view.progress())) {
             unlockButton.setMessage(Component.translatable(TEXT + "unlocked"));
-        } else if (view.progress().level() >= view.requiredLevel()) {
+        } else if (view.progress().level() >= requiredLevel(view)) {
             unlockButton.setMessage(Component.translatable(TEXT + "unlock"));
         } else if (view.skillPoints() > 0) {
             unlockButton.setMessage(Component.translatable(TEXT + "spend_point"));
         } else {
-            unlockButton.setMessage(Component.translatable(TEXT + "requires", view.requiredLevel()));
+            unlockButton.setMessage(Component.translatable(TEXT + "requires", requiredLevel(view)));
         }
+    }
+
+    private boolean unlocked(LevelData.Entry progress) {
+        return heartyAppetite ? progress.heartyAppetiteUnlocked() : progress.talentUnlocked();
+    }
+
+    private int requiredLevel(LevelProgress.View view) {
+        return heartyAppetite ? view.heartyAppetiteRequiredLevel() : view.requiredLevel();
     }
 
     private LevelProgress.View currentView() {
@@ -123,17 +150,20 @@ public final class TalentScreen extends Screen {
         if (filled > 0) {
             graphics.fill(barLeft, top + 73, barLeft + filled, top + 76, GOLD);
         }
-        graphics.fill(width / 2, top + 76, width / 2 + 1, top + 86, 0xFF69798B);
-
         int nodeLeft = left + 10;
-        int nodeTop = top + 86;
-        graphics.fill(nodeLeft, nodeTop, left + panelWidth - 10, top + 137, 0xFF222C37);
+        int nodeTop = top + 109;
+        if (selected != Skill.ADVENTURING) {
+            graphics.fill(width / 2, top + 76, width / 2 + 1, nodeTop, 0xFF69798B);
+        }
+        graphics.fill(nodeLeft, nodeTop, left + panelWidth - 10, nodeTop + 51, 0xFF222C37);
         graphics.renderOutline(nodeLeft, nodeTop, panelWidth - 20, 51,
-                progress.talentUnlocked() ? GOLD : 0xFF465261);
-        graphics.renderItem(icon(selected), nodeLeft + 10, nodeTop + 17);
-        graphics.drawString(font, Component.translatable(TEXT + selected.id() + ".name"),
+                unlocked(progress) ? GOLD : 0xFF465261);
+        graphics.renderItem(heartyAppetite ? Items.COOKED_BEEF.getDefaultInstance() : icon(selected),
+                nodeLeft + 10, nodeTop + 17);
+        String talentKey = TEXT + (heartyAppetite ? "hearty_appetite" : selected.id());
+        graphics.drawString(font, Component.translatable(talentKey + ".name"),
                 nodeLeft + 36, nodeTop + 8, GOLD);
-        Component description = Component.translatable(TEXT + selected.id() + ".description",
+        Component description = Component.translatable(talentKey + ".description",
                 view.bonus(), TalentConfig.FOOD_LEVEL_THRESHOLD);
         graphics.drawWordWrap(font, description, nodeLeft + 36, nodeTop + 22, panelWidth - 66, TEXT_COLOR);
     }

@@ -25,8 +25,8 @@ public class LevelData extends SavedData {
             .iterate(100, xp -> xp < MAX_XP_REQUIREMENT, LevelData::nextXpRequirement)
             .toArray();
 
-    public record Entry(int level, int xp, boolean talentUnlocked) {
-        public static final Entry INITIAL = new Entry(0, 0, false);
+    public record Entry(int level, int xp, boolean talentUnlocked, boolean heartyAppetiteUnlocked) {
+        public static final Entry INITIAL = new Entry(0, 0, false, false);
     }
 
     private static final class PlayerProgress {
@@ -68,13 +68,14 @@ public class LevelData extends SavedData {
         }
         PlayerProgress player = players.computeIfAbsent(id, key -> new PlayerProgress());
         Entry entry = player.skills.getOrDefault(skill, Entry.INITIAL);
-        Entry updated = advance(entry.level(), (long) entry.xp() + amount, entry.talentUnlocked());
+        Entry updated = advance(entry.level(), (long) entry.xp() + amount,
+                entry.talentUnlocked(), entry.heartyAppetiteUnlocked());
         player.skills.put(skill, updated);
         setDirty();
         return updated.level() - entry.level();
     }
 
-    private static Entry advance(int level, long xp, boolean talentUnlocked) {
+    private static Entry advance(int level, long xp, boolean talentUnlocked, boolean heartyAppetiteUnlocked) {
         while (level < XP_REQUIREMENTS.length && xp >= XP_REQUIREMENTS[level]) {
             xp -= XP_REQUIREMENTS[level];
             level++;
@@ -84,7 +85,7 @@ public class LevelData extends SavedData {
             level += levelsGained;
             xp -= (long) levelsGained * MAX_XP_REQUIREMENT;
         }
-        return new Entry(level, (int) Math.min(xp, xpForNext(level) - 1L), talentUnlocked);
+        return new Entry(level, (int) Math.min(xp, xpForNext(level) - 1L), talentUnlocked, heartyAppetiteUnlocked);
     }
 
     public int skillPoints(UUID id) {
@@ -102,17 +103,23 @@ public class LevelData extends SavedData {
         return true;
     }
 
-    public boolean unlockTalent(UUID id, Skill skill, int requiredLevel, boolean spendPoint) {
+    public boolean unlockTalent(UUID id, Skill skill, boolean heartyAppetite, boolean spendPoint) {
+        if (heartyAppetite && skill != Skill.ADVENTURING) {
+            return false;
+        }
         Entry entry = getEntry(id, skill);
+        int requiredLevel = heartyAppetite ? TalentConfig.heartyAppetiteRequiredLevel() : TalentConfig.requiredLevel(skill);
         boolean needsPoint = entry.level() < requiredLevel;
-        if (entry.talentUnlocked() || (needsPoint && (!spendPoint || skillPoints(id) == 0))) {
+        boolean unlocked = heartyAppetite ? entry.heartyAppetiteUnlocked() : entry.talentUnlocked();
+        if (unlocked || (needsPoint && (!spendPoint || skillPoints(id) == 0))) {
             return false;
         }
         PlayerProgress player = players.computeIfAbsent(id, key -> new PlayerProgress());
         if (needsPoint) {
             player.skillPoints--;
         }
-        player.skills.put(skill, new Entry(entry.level(), entry.xp(), true));
+        player.skills.put(skill, new Entry(entry.level(), entry.xp(),
+                !heartyAppetite || entry.talentUnlocked(), heartyAppetite || entry.heartyAppetiteUnlocked()));
         setDirty();
         return true;
     }
@@ -149,6 +156,9 @@ public class LevelData extends SavedData {
                 entry.putInt("level", progress.level());
                 entry.putInt("xp", progress.xp());
                 entry.putBoolean("talentUnlocked", progress.talentUnlocked());
+                if (skill == Skill.ADVENTURING) {
+                    entry.putBoolean("heartyAppetiteUnlocked", progress.heartyAppetiteUnlocked());
+                }
                 skills.put(skill.id(), entry);
             });
             playerTag.put("skills", skills);
@@ -187,6 +197,6 @@ public class LevelData extends SavedData {
     private static Entry loadEntry(CompoundTag tag) {
         int level = Math.max(0, tag.getInt("level"));
         int xp = Math.max(0, tag.getInt("xp"));
-        return advance(level, xp, tag.getBoolean("talentUnlocked"));
+        return advance(level, xp, tag.getBoolean("talentUnlocked"), tag.getBoolean("heartyAppetiteUnlocked"));
     }
 }
