@@ -26,6 +26,7 @@ public final class LevelProgress {
             ByteBufCodecs.VAR_INT, LevelData.Entry::xp,
             ByteBufCodecs.BOOL, LevelData.Entry::talentUnlocked,
             ByteBufCodecs.BOOL, LevelData.Entry::heartyAppetiteUnlocked,
+            ByteBufCodecs.VAR_INT, LevelData.Entry::attributeTier,
             LevelData.Entry::new);
 
     private static final StreamCodec<RegistryFriendlyByteBuf, View> CODEC = StreamCodec.composite(
@@ -38,6 +39,11 @@ public final class LevelProgress {
 
     private static final Map<Skill, DeferredHolder<AttachmentType<?>, AttachmentType<View>>> PROGRESS =
             new EnumMap<>(Skill.class);
+
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Integer>> BORDER_EXPANSIONS =
+            ATTACHMENTS.register("border_expansions", () -> AttachmentType.builder(() -> -1)
+                    .sync((holder, recipient) -> holder == recipient, ByteBufCodecs.VAR_INT)
+                    .build());
 
     static {
         for (Skill skill : Skill.values()) {
@@ -67,6 +73,15 @@ public final class LevelProgress {
     public static void syncAll(ServerPlayer player, LevelData data) {
         for (Skill skill : Skill.values()) {
             sync(player, data, skill);
+        }
+        syncBorder(player, data);
+    }
+
+    public static void syncBorder(ServerPlayer player, LevelData data) {
+        AttachmentType<Integer> attachment = BORDER_EXPANSIONS.get();
+        Integer previous = player.getExistingDataOrNull(attachment);
+        if (previous == null || previous != data.borderExpansions()) {
+            player.setData(attachment, data.borderExpansions());
         }
     }
 

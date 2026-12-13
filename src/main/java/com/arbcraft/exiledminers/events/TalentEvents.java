@@ -61,15 +61,23 @@ public final class TalentEvents {
 
     private static void updateMiningAndFighting(ServerPlayer player, LevelData data) {
         updateModifier(player.getAttribute(Attributes.BLOCK_BREAK_SPEED), MINING_SPEED,
-                unlockedBonus(player, data, Skill.MINING));
+                attributeAndTalentBonus(player, data, Skill.MINING));
         updateModifier(player.getAttribute(Attributes.ATTACK_SPEED), ATTACK_SPEED,
-                unlockedBonus(player, data, Skill.FIGHTING));
+                attributeAndTalentBonus(player, data, Skill.FIGHTING));
     }
 
     private static void updateMovement(ServerPlayer player, LevelData data) {
-        int percent = player.getFoodData().getFoodLevel() > TalentConfig.FOOD_LEVEL_THRESHOLD
-                ? unlockedBonus(player, data, Skill.ADVENTURING) : 0;
+        LevelData.Entry entry = data.getEntry(player.getUUID(), Skill.ADVENTURING);
+        int percent = Skill.ADVENTURING.attributeBonus(entry.attributeTier());
+        if (entry.talentUnlocked() && player.getFoodData().getFoodLevel() > TalentConfig.FOOD_LEVEL_THRESHOLD) {
+            percent += TalentConfig.bonus(Skill.ADVENTURING);
+        }
         updateModifier(player.getAttribute(Attributes.MOVEMENT_SPEED), MOVEMENT_SPEED, percent);
+    }
+
+    private static int attributeAndTalentBonus(ServerPlayer player, LevelData data, Skill skill) {
+        LevelData.Entry entry = data.getEntry(player.getUUID(), skill);
+        return skill.attributeBonus(entry.attributeTier()) + (entry.talentUnlocked() ? TalentConfig.bonus(skill) : 0);
     }
 
     private static int unlockedBonus(ServerPlayer player, LevelData data, Skill skill) {

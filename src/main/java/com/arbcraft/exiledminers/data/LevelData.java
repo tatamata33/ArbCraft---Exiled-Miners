@@ -25,8 +25,8 @@ public class LevelData extends SavedData {
             .iterate(100, xp -> xp < MAX_XP_REQUIREMENT, LevelData::nextXpRequirement)
             .toArray();
 
-    public record Entry(int level, int xp, boolean talentUnlocked, boolean heartyAppetiteUnlocked) {
-        public static final Entry INITIAL = new Entry(0, 0, false, false);
+    public record Entry(int level, int xp, boolean talentUnlocked, boolean heartyAppetiteUnlocked, int attributeTier) {
+        public static final Entry INITIAL = new Entry(0, 0, false, false, 0);
     }
 
     private static final class PlayerProgress {
@@ -36,6 +36,7 @@ public class LevelData extends SavedData {
     }
 
     private final Map<UUID, PlayerProgress> players = new HashMap<>();
+    private int borderExpansions = -1;
 
     // ---- access -------------------------------------------------------
 
@@ -68,14 +69,16 @@ public class LevelData extends SavedData {
         }
         PlayerProgress player = players.computeIfAbsent(id, key -> new PlayerProgress());
         Entry entry = player.skills.getOrDefault(skill, Entry.INITIAL);
-        Entry updated = advance(entry.level(), (long) entry.xp() + amount,
-                entry.talentUnlocked(), entry.heartyAppetiteUnlocked());
+        Entry updated = advance(entry, (long) entry.xp() + amount);
+        int gained = updated.level() - entry.level();
+        player.skillPoints = (int) Math.min(Integer.MAX_VALUE, (long) player.skillPoints + gained);
         player.skills.put(skill, updated);
         setDirty();
-        return updated.level() - entry.level();
+        return gained;
     }
 
-    private static Entry advance(int level, long xp, boolean talentUnlocked, boolean heartyAppetiteUnlocked) {
+    private static Entry advance(Entry entry, long xp) {
+        int level = entry.level();
         while (level < XP_REQUIREMENTS.length && xp >= XP_REQUIREMENTS[level]) {
             xp -= XP_REQUIREMENTS[level];
             level++;
@@ -85,7 +88,8 @@ public class LevelData extends SavedData {
             level += levelsGained;
             xp -= (long) levelsGained * MAX_XP_REQUIREMENT;
         }
-        return new Entry(level, (int) Math.min(xp, xpForNext(level) - 1L), talentUnlocked, heartyAppetiteUnlocked);
+        return new Entry(level, (int) Math.min(xp, xpForNext(level) - 1L),
+                entry.talentUnlocked(), entry.heartyAppetiteUnlocked(), entry.attributeTier());
     }
 
     public int skillPoints(UUID id) {
@@ -119,9 +123,46 @@ public class LevelData extends SavedData {
             player.skillPoints--;
         }
         player.skills.put(skill, new Entry(entry.level(), entry.xp(),
-                !heartyAppetite || entry.talentUnlocked(), heartyAppetite || entry.heartyAppetiteUnlocked()));
+                !heartyAppetite || entry.talentUnlocked(), heartyAppetite || entry.heartyAppetiteUnlocked(),
+                entry.attributeTier()));
         setDirty();
         return true;
+    }
+
+    public boolean upgradeAttribute(UUID id, Skill skill, int expectedTier) {
+        PlayerProgress player = players.get(id);
+        if (player == null || player.skillPoints == 0) {
+            return false;
+        }
+        Entry entry = getEntry(id, skill);
+        if (entry.attributeTier() != expectedTier || entry.attributeTier() >= Skill.MAX_ATTRIBUTE_TIER) {
+            return false;
+        }
+        player.skillPoints--;
+        player.skills.put(skill, new Entry(entry.level(), entry.xp(), entry.talentUnlocked(),
+                entry.heartyAppetiteUnlocked(), entry.attributeTier() + 1));
+        setDirty();
+        return true;
+    }
+
+    public boolean initializeBorder() {
+        if (borderExpansions >= 0) {
+            return false;
+        }
+        borderExpansions = 0;
+        setDirty();
+        return true;
+    }
+
+    public int borderExpansions() {
+        return borderExpansions;
+    }
+
+    public void recordBorderExpansion() {
+        if (borderExpansions < Integer.MAX_VALUE) {
+            borderExpansions++;
+            setDirty();
+        }
     }
 
     public int claimExplorationXp(UUID id, double distanceFromSpawn) {
@@ -143,6 +184,7 @@ public class LevelData extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("borderExpansions", borderExpansions);
         ListTag list = new ListTag();
         for (Map.Entry<UUID, PlayerProgress> savedPlayer : players.entrySet()) {
             PlayerProgress player = savedPlayer.getValue();
@@ -156,6 +198,7 @@ public class LevelData extends SavedData {
                 entry.putInt("level", progress.level());
                 entry.putInt("xp", progress.xp());
                 entry.putBoolean("talentUnlocked", progress.talentUnlocked());
+                entry.putInt("attributeTier", progress.attributeTier());
                 if (skill == Skill.ADVENTURING) {
                     entry.putBoolean("heartyAppetiteUnlocked", progress.heartyAppetiteUnlocked());
                 }
@@ -170,6 +213,9 @@ public class LevelData extends SavedData {
 
     public static LevelData load(CompoundTag tag, HolderLookup.Provider registries) {
         LevelData data = new LevelData();
+        if (tag.contains("borderExpansions", Tag.TAG_INT)) {
+            data.borderExpansions = Math.max(-1, tag.getInt("borderExpansions"));
+        }
         ListTag list = tag.getList("players", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             CompoundTag t = list.getCompound(i);
@@ -197,6 +243,8 @@ public class LevelData extends SavedData {
     private static Entry loadEntry(CompoundTag tag) {
         int level = Math.max(0, tag.getInt("level"));
         int xp = Math.max(0, tag.getInt("xp"));
-        return advance(level, xp, tag.getBoolean("talentUnlocked"), tag.getBoolean("heartyAppetiteUnlocked"));
+        int tier = Math.clamp(tag.getInt("attributeTier"), 0, Skill.MAX_ATTRIBUTE_TIER);
+        return advance(new Entry(level, xp, tag.getBoolean("talentUnlocked"),
+                tag.getBoolean("heartyAppetiteUnlocked"), tier), xp);
     }
 }

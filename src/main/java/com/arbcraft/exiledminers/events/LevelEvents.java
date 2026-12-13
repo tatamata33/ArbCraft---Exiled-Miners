@@ -31,6 +31,7 @@ import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -57,6 +58,18 @@ public class LevelEvents {
             xp = (int) Math.min(Integer.MAX_VALUE, 3L * xp);
         }
         award(player, LevelData.get(level), Skill.MINING, xp);
+    }
+
+    @SubscribeEvent
+    public static void onArrowDamage(LivingIncomingDamageEvent event) {
+        DamageSource source = event.getSource();
+        if (source.getEntity() instanceof ServerPlayer player && isArrow(source)) {
+            LevelData data = LevelData.get(player.serverLevel());
+            int tier = data.getEntry(player.getUUID(), Skill.ARCHERY).attributeTier();
+            if (tier > 0) {
+                event.setAmount(event.getAmount() * (1 + Skill.ARCHERY.attributeBonus(tier) / 100F));
+            }
+        }
     }
 
     @SubscribeEvent
@@ -122,12 +135,14 @@ public class LevelEvents {
 
         int gained = data.addXp(player.getUUID(), skill, xp);
         LevelData.Entry progress = data.getEntry(player.getUUID(), skill);
-        LevelProgress.sync(player, data, skill);
         if (gained > 0) {
+            LevelProgress.syncAll(player, data);
             player.sendSystemMessage(Component.translatable("arbcraftexiledminers.level.up",
                     skill.displayName(), progress.level()));
             player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP,
                     SoundSource.PLAYERS, 1.0f, 1.0f);
+        } else {
+            LevelProgress.sync(player, data, skill);
         }
     }
 
@@ -143,6 +158,7 @@ public class LevelEvents {
 
     private static void syncProgress(Player playerEntity) {
         if (playerEntity instanceof ServerPlayer player) {
+            WorldBorderProgression.returnToBorder(player);
             LevelData data = LevelData.get(player.serverLevel());
             LevelProgress.syncAll(player, data);
             TalentEvents.applyTalents(player, data);
