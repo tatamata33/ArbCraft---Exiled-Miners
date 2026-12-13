@@ -98,11 +98,15 @@ public class LevelData extends SavedData {
     }
 
     public boolean addSkillPoint(UUID id) {
-        PlayerProgress player = players.computeIfAbsent(id, key -> new PlayerProgress());
-        if (player.skillPoints == Integer.MAX_VALUE) {
+        return addSkillPoints(id, 1);
+    }
+
+    public boolean addSkillPoints(UUID id, int amount) {
+        if (amount <= 0 || amount > Integer.MAX_VALUE - skillPoints(id)) {
             return false;
         }
-        player.skillPoints++;
+        PlayerProgress player = players.computeIfAbsent(id, key -> new PlayerProgress());
+        player.skillPoints += amount;
         setDirty();
         return true;
     }

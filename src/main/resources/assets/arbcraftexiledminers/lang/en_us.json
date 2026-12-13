@@ -53,6 +53,8 @@
   "arbcraftexiledminers.border.expand": "Expand for %s XP levels",
   "arbcraftexiledminers.border.max": "Maximum border size reached",
   "arbcraftexiledminers.skill_point.gained": "+1 Skill Point (%s available)",
+  "arbcraftexiledminers.skill_point.granted": "%s gained %s skill point(s). New balance: %s.",
+  "arbcraftexiledminers.skill_point.limit": "This grant would exceed the skill point limit for %s.",
 
   "block.arbcraftexiledminers.stone_upgrading_bench": "Stone Upgrading Bench (T1)",
   "block.arbcraftexiledminers.copper_upgrading_bench": "Copper Upgrading Bench (T2)",

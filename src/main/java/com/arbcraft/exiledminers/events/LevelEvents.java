@@ -5,7 +5,10 @@ import com.arbcraft.exiledminers.data.LevelData;
 import com.arbcraft.exiledminers.data.LevelProgress;
 import com.arbcraft.exiledminers.data.Skill;
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -164,9 +167,18 @@ public class LevelEvents {
         }
     }
 
-    /** /level  -> shows your level and progress. */
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("skillpoints")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("add")
+                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                .executes(ctx -> grantSkillPoints(ctx.getSource(), ctx.getSource().getPlayerOrException(),
+                                        IntegerArgumentType.getInteger(ctx, "amount")))
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(ctx -> grantSkillPoints(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"),
+                                                IntegerArgumentType.getInteger(ctx, "amount")))))));
+
         event.getDispatcher().register(Commands.literal("level").executes(ctx -> {
             ServerPlayer p = ctx.getSource().getPlayerOrException();
             LevelData data = LevelData.get(p.serverLevel());
@@ -177,5 +189,21 @@ public class LevelEvents {
             }
             return Command.SINGLE_SUCCESS;
         }));
+    }
+
+    private static int grantSkillPoints(CommandSourceStack source, ServerPlayer player, int amount) {
+        LevelData data = LevelData.get(player.serverLevel());
+        if (!data.addSkillPoints(player.getUUID(), amount)) {
+            source.sendFailure(Component.translatable("arbcraftexiledminers.skill_point.limit", player.getDisplayName()));
+            return 0;
+        }
+        LevelProgress.syncAll(player, data);
+        Component message = Component.translatable("arbcraftexiledminers.skill_point.granted",
+                player.getDisplayName(), amount, data.skillPoints(player.getUUID()));
+        source.sendSuccess(() -> message, true);
+        if (source.getEntity() != player) {
+            player.sendSystemMessage(message);
+        }
+        return Command.SINGLE_SUCCESS;
     }
 }
