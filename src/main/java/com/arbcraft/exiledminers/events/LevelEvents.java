@@ -65,9 +65,9 @@ public class LevelEvents {
         DamageSource source = event.getSource();
         if (source.getEntity() instanceof ServerPlayer player && isArrow(source)) {
             LevelData data = LevelData.get(player.serverLevel());
-            int tier = data.getEntry(player.getUUID(), Skill.ARCHERY).attributeTier();
-            if (tier > 0) {
-                event.setAmount(event.getAmount() * (1 + Skill.ARCHERY.attributeBonus(tier) / 100F));
+            int upgrades = data.getEntry(player.getUUID(), Skill.ARCHERY).attributeUpgrades();
+            if (upgrades > 0) {
+                event.setAmount(event.getAmount() * (1 + Skill.ARCHERY.attributeBonus(upgrades) / 100F));
             }
         }
     }
@@ -158,7 +158,6 @@ public class LevelEvents {
 
     private static void syncProgress(Player playerEntity) {
         if (playerEntity instanceof ServerPlayer player) {
-            WorldBorderProgression.returnToBorder(player);
             LevelData data = LevelData.get(player.serverLevel());
             LevelProgress.syncAll(player, data);
             TalentEvents.applyTalents(player, data);

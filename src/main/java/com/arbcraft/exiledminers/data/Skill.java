@@ -8,14 +8,15 @@ public enum Skill {
     ADVENTURING("adventuring", 1),
     ARCHERY("archery", 2);
 
-    public static final int MAX_ATTRIBUTE_TIER = 10;
+    public static final int UPGRADES_PER_ATTRIBUTE_TIER = 100;
+    public static final int MAX_ATTRIBUTE_UPGRADES = 10 * UPGRADES_PER_ATTRIBUTE_TIER;
 
     private final String id;
-    private final int attributePercentPerTier;
+    private final int attributePercentPerUpgrade;
 
-    Skill(String id, int attributePercentPerTier) {
+    Skill(String id, int attributePercentPerUpgrade) {
         this.id = id;
-        this.attributePercentPerTier = attributePercentPerTier;
+        this.attributePercentPerUpgrade = attributePercentPerUpgrade;
     }
 
     public String id() {
@@ -26,11 +27,7 @@ public enum Skill {
         return Component.translatable("arbcraftexiledminers.skill." + id);
     }
 
-    public Component attributeName() {
-        return Component.translatable("arbcraftexiledminers.attribute." + id);
-    }
-
-    public int attributeBonus(int tier) {
-        return attributePercentPerTier * tier;
+    public int attributeBonus(int upgrades) {
+        return attributePercentPerUpgrade * upgrades;
     }
 }

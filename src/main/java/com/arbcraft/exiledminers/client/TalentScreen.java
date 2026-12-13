@@ -22,11 +22,21 @@ public final class TalentScreen extends Screen {
     private static final String ATTRIBUTE = "arbcraftexiledminers.attribute.";
     private static final String BORDER = "arbcraftexiledminers.border.";
     private static final int PANEL_HEIGHT = 228;
+    private static final int TALENT_TOP = 109;
+    private static final int TALENT_HEIGHT = 51;
+    private static final int UPGRADE_BUTTON_SIZE = 20;
+    private static final int PANEL_COLOR = 0xFF161C24;
+    private static final int OUTLINE = 0xFF465261;
     private static final int GOLD = 0xFFFFCF78;
     private static final int TEXT_COLOR = 0xFFF1F2F4;
     private static final int MUTED = 0xFFB4BDC8;
     private static final Skill[] SKILLS = Skill.values();
-    private static final String[] ROMAN_TIERS = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+    private static final int[] ROMAN_VALUES = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
+    private static final String[] ROMAN_DIGITS = {"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"};
+    private static final int[] TIER_OUTLINES = {
+            0xFFD8A378, 0xFFD0DAE7, 0xFFFFCF78, 0xFF9CD781, 0xFF83DDC6,
+            0xFF83BAF5, 0xFFBDA9FF, 0xFFF2A5D7, 0xFFF99B86, 0xFFFFE6A3
+    };
 
     private Skill selected = Skill.MINING;
     private boolean heartyAppetite;
@@ -88,10 +98,12 @@ public final class TalentScreen extends Screen {
         upgradeAttributeButton = addRenderableWidget(Button.builder(Component.literal("+"), button -> {
                     LevelProgress.View view = currentView();
                     if (view != null) {
-                        PacketDistributor.sendToServer(UpgradeProgressionPayload.attribute(selected, view.progress().attributeTier()));
+                        PacketDistributor.sendToServer(UpgradeProgressionPayload.attribute(selected, view.progress().attributeUpgrades()));
                     }
                 }).tooltip(Tooltip.create(Component.translatable(ATTRIBUTE + "cost")))
-                .bounds(left + panelWidth - 32, top + 197, 20, 20).build());
+                .bounds(left + panelWidth - 14 - UPGRADE_BUTTON_SIZE,
+                        top + TALENT_TOP + (TALENT_HEIGHT - UPGRADE_BUTTON_SIZE) / 2,
+                        UPGRADE_BUTTON_SIZE, UPGRADE_BUTTON_SIZE).build());
         expandBorderButton = addRenderableWidget(Button.builder(Component.empty(), button -> {
                     int expansions = borderExpansions();
                     if (expansions >= 0) {
@@ -135,7 +147,7 @@ public final class TalentScreen extends Screen {
         }
         LevelProgress.View view = currentView();
         upgradeAttributeButton.active = view != null && view.skillPoints() > 0
-                && view.progress().attributeTier() < Skill.MAX_ATTRIBUTE_TIER;
+                && view.progress().attributeUpgrades() < Skill.MAX_ATTRIBUTE_UPGRADES;
         unlockButton.active = view != null && !unlocked(view.progress())
                 && (view.progress().level() >= requiredLevel(view) || view.skillPoints() > 0);
         if (view == null) {
@@ -189,9 +201,16 @@ public final class TalentScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(left, top, left + panelWidth, top + PANEL_HEIGHT, 0xFF161C24);
-        graphics.renderOutline(left, top, panelWidth, PANEL_HEIGHT, 0xFF465261);
-        graphics.fill(left + 10, top + 26, left + panelWidth - 10, top + 27, 0xFF465261);
+        graphics.fill(left, top, left + panelWidth, top + PANEL_HEIGHT, PANEL_COLOR);
+        graphics.renderOutline(left, top, panelWidth, PANEL_HEIGHT, OUTLINE);
+        graphics.fill(left + 10, top + 26, left + panelWidth - 10, top + 27, OUTLINE);
+        LevelProgress.View view = currentView();
+        if (view != null) {
+            int cardTop = top + TALENT_TOP;
+            graphics.fill(left + 10, cardTop, left + panelWidth - 10, cardTop + TALENT_HEIGHT, 0xFF222C37);
+            graphics.renderOutline(left + 10, cardTop, panelWidth - 20, TALENT_HEIGHT,
+                    unlocked(view.progress()) ? GOLD : OUTLINE);
+        }
     }
 
     @Override
@@ -224,13 +243,10 @@ public final class TalentScreen extends Screen {
             graphics.fill(barLeft, top + 73, barLeft + filled, top + 76, GOLD);
         }
         int nodeLeft = left + 10;
-        int nodeTop = top + 109;
+        int nodeTop = top + TALENT_TOP;
         if (selected != Skill.ADVENTURING) {
             graphics.fill(width / 2, top + 76, width / 2 + 1, nodeTop, 0xFF69798B);
         }
-        graphics.fill(nodeLeft, nodeTop, left + panelWidth - 10, nodeTop + 51, 0xFF222C37);
-        graphics.renderOutline(nodeLeft, nodeTop, panelWidth - 20, 51,
-                unlocked(progress) ? GOLD : 0xFF465261);
         graphics.renderItem(heartyAppetite ? Items.COOKED_BEEF.getDefaultInstance() : icon(selected),
                 nodeLeft + 10, nodeTop + 17);
         String talentKey = TEXT + (heartyAppetite ? "hearty_appetite" : selected.id());
@@ -238,29 +254,58 @@ public final class TalentScreen extends Screen {
                 nodeLeft + 36, nodeTop + 8, GOLD);
         Component description = Component.translatable(talentKey + ".description",
                 view.bonus(), TalentConfig.FOOD_LEVEL_THRESHOLD);
-        graphics.drawWordWrap(font, description, nodeLeft + 36, nodeTop + 22, panelWidth - 66, TEXT_COLOR);
+        int badgeWidth = font.width("VIII") + 12;
+        int badgeLeft = upgradeAttributeButton.getX() - badgeWidth - 6;
+        graphics.drawWordWrap(font, description, nodeLeft + 36, nodeTop + 22,
+                badgeLeft - (nodeLeft + 36) - 6, TEXT_COLOR);
+        renderAttributeTier(graphics, progress.attributeUpgrades(), badgeLeft, badgeWidth);
+    }
 
-        int tier = progress.attributeTier();
-        Component attribute = tier == 0 ? Component.translatable(ATTRIBUTE + "untrained", selected.attributeName())
-                : Component.translatable(ATTRIBUTE + "tier", selected.attributeName(), ROMAN_TIERS[tier - 1]);
-        graphics.drawString(font, attribute, left + 10, top + 194, GOLD);
-        graphics.drawString(font, Component.translatable(ATTRIBUTE + "effect",
-                selected.attributeBonus(tier), selected.attributeBonus(1)), left + 10, top + 207, MUTED);
+    private void renderAttributeTier(GuiGraphics graphics, int upgrades, int badgeLeft, int badgeWidth) {
+        int tier = upgrades / Skill.UPGRADES_PER_ATTRIBUTE_TIER;
+        if (tier > 0) {
+            int badgeTop = upgradeAttributeButton.getY();
+            int color = TIER_OUTLINES[tier - 1];
+            graphics.renderOutline(badgeLeft, badgeTop, badgeWidth, UPGRADE_BUTTON_SIZE, color);
+            graphics.drawCenteredString(font, romanNumeral(tier), badgeLeft + badgeWidth / 2, badgeTop + 6, color);
+        }
     }
 
     private void renderBorder(GuiGraphics graphics) {
-        if (borderExpansions() < 0 || minecraft.level == null) {
+        int expansions = borderExpansions();
+        if (expansions < 0 || minecraft.level == null) {
             return;
         }
         WorldBorder border = minecraft.level.getWorldBorder();
         long size = Math.round(border.getSize());
         long next = Math.round(WorldBorderProgression.nextSize(border.getLerpTarget()));
+        if (expansions > 0) {
+            graphics.drawCenteredString(font, tierLabel(expansions), width / 2, top + 65, GOLD);
+        }
         graphics.drawCenteredString(font, Component.translatable(BORDER + "size", size, size),
                 width / 2, top + 80, GOLD);
         graphics.drawCenteredString(font, Component.translatable(BORDER + "next_size", next, next),
                 width / 2, top + 103, MUTED);
         graphics.drawCenteredString(font, Component.translatable(BORDER + "xp", minecraft.player.experienceLevel),
                 width / 2, top + 130, TEXT_COLOR);
+    }
+
+    private static Component tierLabel(int tier) {
+        return Component.translatable("arbcraftexiledminers.progression.tier", romanNumeral(tier));
+    }
+
+    private static String romanNumeral(int number) {
+        StringBuilder numeral = new StringBuilder();
+        if (number >= 4000) {
+            // Parentheses multiply a Roman numeral by 1,000 without relying on an overline glyph.
+            numeral.append('(').append(romanNumeral(number / 1000)).append(')');
+            number %= 1000;
+        }
+        for (int i = 0; i < ROMAN_VALUES.length; i++) {
+            numeral.append(ROMAN_DIGITS[i].repeat(number / ROMAN_VALUES[i]));
+            number %= ROMAN_VALUES[i];
+        }
+        return numeral.toString();
     }
 
     private static ItemStack icon(Skill skill) {

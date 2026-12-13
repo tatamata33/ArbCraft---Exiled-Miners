@@ -14,22 +14,22 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record UpgradeProgressionPayload(int skillIndex, int expectedTier) implements CustomPacketPayload {
+public record UpgradeProgressionPayload(int skillIndex, int expectedUpgrades) implements CustomPacketPayload {
     private static final int WORLD_BORDER = -1;
     private static final Skill[] SKILLS = Skill.values();
     public static final Type<UpgradeProgressionPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(ArbCraftExiledMiners.MODID, "upgrade_progression"));
     public static final StreamCodec<RegistryFriendlyByteBuf, UpgradeProgressionPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, UpgradeProgressionPayload::skillIndex,
-            ByteBufCodecs.VAR_INT, UpgradeProgressionPayload::expectedTier,
+            ByteBufCodecs.VAR_INT, UpgradeProgressionPayload::expectedUpgrades,
             UpgradeProgressionPayload::new);
 
     public static UpgradeProgressionPayload border(int expansions) {
         return new UpgradeProgressionPayload(WORLD_BORDER, expansions);
     }
 
-    public static UpgradeProgressionPayload attribute(Skill skill, int tier) {
-        return new UpgradeProgressionPayload(skill.ordinal(), tier);
+    public static UpgradeProgressionPayload attribute(Skill skill, int upgrades) {
+        return new UpgradeProgressionPayload(skill.ordinal(), upgrades);
     }
 
     @Override
@@ -43,10 +43,10 @@ public record UpgradeProgressionPayload(int skillIndex, int expectedTier) implem
         }
         int index = payload.skillIndex();
         if (index == WORLD_BORDER) {
-            WorldBorderProgression.expand(player, payload.expectedTier());
+            WorldBorderProgression.expand(player, payload.expectedUpgrades());
         } else if (index >= 0 && index < SKILLS.length) {
             LevelData data = LevelData.get(player.serverLevel());
-            if (data.upgradeAttribute(player.getUUID(), SKILLS[index], payload.expectedTier())) {
+            if (data.upgradeAttribute(player.getUUID(), SKILLS[index], payload.expectedUpgrades())) {
                 TalentEvents.applyTalents(player, data);
             }
             LevelProgress.syncAll(player, data);

@@ -68,7 +68,7 @@ public final class TalentEvents {
 
     private static void updateMovement(ServerPlayer player, LevelData data) {
         LevelData.Entry entry = data.getEntry(player.getUUID(), Skill.ADVENTURING);
-        int percent = Skill.ADVENTURING.attributeBonus(entry.attributeTier());
+        int percent = Skill.ADVENTURING.attributeBonus(entry.attributeUpgrades());
         if (entry.talentUnlocked() && player.getFoodData().getFoodLevel() > TalentConfig.FOOD_LEVEL_THRESHOLD) {
             percent += TalentConfig.bonus(Skill.ADVENTURING);
         }
@@ -77,7 +77,7 @@ public final class TalentEvents {
 
     private static int attributeAndTalentBonus(ServerPlayer player, LevelData data, Skill skill) {
         LevelData.Entry entry = data.getEntry(player.getUUID(), skill);
-        return skill.attributeBonus(entry.attributeTier()) + (entry.talentUnlocked() ? TalentConfig.bonus(skill) : 0);
+        return skill.attributeBonus(entry.attributeUpgrades()) + (entry.talentUnlocked() ? TalentConfig.bonus(skill) : 0);
     }
 
     private static int unlockedBonus(ServerPlayer player, LevelData data, Skill skill) {

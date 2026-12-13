@@ -25,7 +25,7 @@ public class LevelData extends SavedData {
             .iterate(100, xp -> xp < MAX_XP_REQUIREMENT, LevelData::nextXpRequirement)
             .toArray();
 
-    public record Entry(int level, int xp, boolean talentUnlocked, boolean heartyAppetiteUnlocked, int attributeTier) {
+    public record Entry(int level, int xp, boolean talentUnlocked, boolean heartyAppetiteUnlocked, int attributeUpgrades) {
         public static final Entry INITIAL = new Entry(0, 0, false, false, 0);
     }
 
@@ -89,7 +89,7 @@ public class LevelData extends SavedData {
             xp -= (long) levelsGained * MAX_XP_REQUIREMENT;
         }
         return new Entry(level, (int) Math.min(xp, xpForNext(level) - 1L),
-                entry.talentUnlocked(), entry.heartyAppetiteUnlocked(), entry.attributeTier());
+                entry.talentUnlocked(), entry.heartyAppetiteUnlocked(), entry.attributeUpgrades());
     }
 
     public int skillPoints(UUID id) {
@@ -124,23 +124,23 @@ public class LevelData extends SavedData {
         }
         player.skills.put(skill, new Entry(entry.level(), entry.xp(),
                 !heartyAppetite || entry.talentUnlocked(), heartyAppetite || entry.heartyAppetiteUnlocked(),
-                entry.attributeTier()));
+                entry.attributeUpgrades()));
         setDirty();
         return true;
     }
 
-    public boolean upgradeAttribute(UUID id, Skill skill, int expectedTier) {
+    public boolean upgradeAttribute(UUID id, Skill skill, int expectedUpgrades) {
         PlayerProgress player = players.get(id);
         if (player == null || player.skillPoints == 0) {
             return false;
         }
         Entry entry = getEntry(id, skill);
-        if (entry.attributeTier() != expectedTier || entry.attributeTier() >= Skill.MAX_ATTRIBUTE_TIER) {
+        if (entry.attributeUpgrades() != expectedUpgrades || entry.attributeUpgrades() >= Skill.MAX_ATTRIBUTE_UPGRADES) {
             return false;
         }
         player.skillPoints--;
         player.skills.put(skill, new Entry(entry.level(), entry.xp(), entry.talentUnlocked(),
-                entry.heartyAppetiteUnlocked(), entry.attributeTier() + 1));
+                entry.heartyAppetiteUnlocked(), entry.attributeUpgrades() + 1));
         setDirty();
         return true;
     }
@@ -198,7 +198,8 @@ public class LevelData extends SavedData {
                 entry.putInt("level", progress.level());
                 entry.putInt("xp", progress.xp());
                 entry.putBoolean("talentUnlocked", progress.talentUnlocked());
-                entry.putInt("attributeTier", progress.attributeTier());
+                // Older versions saved the number of purchased upgrades under this key.
+                entry.putInt("attributeTier", progress.attributeUpgrades());
                 if (skill == Skill.ADVENTURING) {
                     entry.putBoolean("heartyAppetiteUnlocked", progress.heartyAppetiteUnlocked());
                 }
@@ -243,8 +244,8 @@ public class LevelData extends SavedData {
     private static Entry loadEntry(CompoundTag tag) {
         int level = Math.max(0, tag.getInt("level"));
         int xp = Math.max(0, tag.getInt("xp"));
-        int tier = Math.clamp(tag.getInt("attributeTier"), 0, Skill.MAX_ATTRIBUTE_TIER);
+        int upgrades = Math.clamp(tag.getInt("attributeTier"), 0, Skill.MAX_ATTRIBUTE_UPGRADES);
         return advance(new Entry(level, xp, tag.getBoolean("talentUnlocked"),
-                tag.getBoolean("heartyAppetiteUnlocked"), tier), xp);
+                tag.getBoolean("heartyAppetiteUnlocked"), upgrades), xp);
     }
 }
