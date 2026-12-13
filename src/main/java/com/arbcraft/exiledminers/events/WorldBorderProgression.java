@@ -14,7 +14,7 @@ import net.neoforged.neoforge.event.server.ServerStartingEvent;
 @EventBusSubscriber(modid = ArbCraftExiledMiners.MODID)
 public final class WorldBorderProgression {
     public static final int INITIAL_SIZE = 10;
-    public static final int SIZE_INCREASE = 10;
+    public static final int SIZE_INCREASE = 1;
     public static final int INITIAL_COST = 30;
     private static final int MAX_COST = 1000;
 
