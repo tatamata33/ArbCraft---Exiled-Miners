@@ -6,7 +6,7 @@ public enum Skill {
     MINING("mining", 1),
     FIGHTING("fighting", 0.05F),
     ADVENTURING("adventuring", 1),
-    ARCHERY("archery", 0.05F);
+    ARCHERY("archery", 0.1F);
 
     public static final int UPGRADES_PER_ATTRIBUTE_TIER = 100;
     public static final int MAX_ATTRIBUTE_UPGRADES = 10 * UPGRADES_PER_ATTRIBUTE_TIER;
