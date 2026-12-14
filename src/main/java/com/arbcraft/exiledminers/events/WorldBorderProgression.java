@@ -1,6 +1,7 @@
 package com.arbcraft.exiledminers.events;
 
 import com.arbcraft.exiledminers.ArbCraftExiledMiners;
+import com.arbcraft.exiledminers.data.BorderConfig;
 import com.arbcraft.exiledminers.data.LevelData;
 import com.arbcraft.exiledminers.data.LevelProgress;
 import net.minecraft.core.BlockPos;
@@ -22,8 +23,6 @@ import net.neoforged.neoforge.event.server.ServerStartingEvent;
 
 @EventBusSubscriber(modid = ArbCraftExiledMiners.MODID)
 public final class WorldBorderProgression {
-    public static final int INITIAL_SIZE = 10;
-    public static final int SIZE_INCREASE = 1;
     public static final int INITIAL_COST = 30;
     private static final int MAX_COST = 1000;
     private static final int SPAWN_SEARCH_RADIUS = 4;
@@ -33,23 +32,18 @@ public final class WorldBorderProgression {
     }
 
     public static double nextSize(double currentSize) {
-        return Math.min(WorldBorder.MAX_SIZE, currentSize + SIZE_INCREASE);
+        return Math.min(WorldBorder.MAX_SIZE, currentSize + BorderConfig.SIZE_INCREASE.getAsInt());
     }
 
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         ServerLevel overworld = event.getServer().overworld();
-        if (LevelData.get(overworld).initializeBorder()) {
-            BlockPos spawn = overworld.getSharedSpawnPos();
-            WorldBorder border = overworld.getWorldBorder();
-            border.setCenter(spawn.getX(), spawn.getZ());
-            border.setSize(INITIAL_SIZE);
-        }
+        LevelData.get(overworld).configureBorder(overworld);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)
+        if (!BorderConfig.ENABLED.getAsBoolean() || !(event.getEntity() instanceof ServerPlayer player)
                 || containsPlayer(player.serverLevel().getWorldBorder(), player, player.position())) {
             return;
         }
@@ -61,6 +55,9 @@ public final class WorldBorderProgression {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRespawnPosition(PlayerRespawnPositionEvent event) {
+        if (!BorderConfig.ENABLED.getAsBoolean()) {
+            return;
+        }
         ServerPlayer player = (ServerPlayer) event.getEntity();
         DimensionTransition target = event.getDimensionTransition();
         if (!containsPlayer(target.newLevel().getWorldBorder(), player, target.pos())) {
@@ -120,7 +117,7 @@ public final class WorldBorderProgression {
         int expansions = data.borderExpansions();
         int cost = nextCost(expansions);
         double size = border.getLerpTarget();
-        if (!player.isAlive() || expansions < 0 || expansions != expectedExpansions
+        if (!BorderConfig.ENABLED.getAsBoolean() || !player.isAlive() || expansions < 0 || expansions != expectedExpansions
                 || player.experienceLevel < cost || size >= WorldBorder.MAX_SIZE) {
             return false;
         }

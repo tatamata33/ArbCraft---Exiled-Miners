@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -24,6 +25,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -151,6 +154,18 @@ public class LevelEvents {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            var persistent = player.getPersistentData();
+            var saved = persistent.getCompound(Player.PERSISTED_NBT_TAG);
+            if (!saved.getBoolean("arbcraftStarterItems")) {
+                if (player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) == 0) {
+                    player.getInventory().placeItemBackInInventory(new ItemStack(Items.OAK_SAPLING, 3));
+                    player.getInventory().placeItemBackInInventory(new ItemStack(Items.DIRT, 3));
+                }
+                saved.putBoolean("arbcraftStarterItems", true);
+                persistent.put(Player.PERSISTED_NBT_TAG, saved);
+            }
+        }
         syncProgress(event.getEntity());
     }
 

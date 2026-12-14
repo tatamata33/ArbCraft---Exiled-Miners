@@ -1,5 +1,6 @@
 package com.arbcraft.exiledminers;
 
+import com.arbcraft.exiledminers.data.BorderConfig;
 import com.arbcraft.exiledminers.data.LevelProgress;
 import com.arbcraft.exiledminers.data.TalentConfig;
 import com.arbcraft.exiledminers.pyramid.PyramidContent;
@@ -95,6 +96,7 @@ public class ArbCraftExiledMiners {
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         TalentConfig.register(modContainer);
+        modContainer.registerConfig(ModConfig.Type.SERVER, BorderConfig.SPEC, "world_border_config.toml");
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

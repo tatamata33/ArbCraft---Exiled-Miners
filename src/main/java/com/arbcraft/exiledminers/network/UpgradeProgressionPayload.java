@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record UpgradeProgressionPayload(int skillIndex, int expectedUpgrades) implements CustomPacketPayload {
+public record UpgradeProgressionPayload(int skillIndex, int expectedUpgrades, boolean heartyAppetite) implements CustomPacketPayload {
     private static final int WORLD_BORDER = -1;
     private static final Skill[] SKILLS = Skill.values();
     public static final Type<UpgradeProgressionPayload> TYPE = new Type<>(
@@ -22,14 +22,15 @@ public record UpgradeProgressionPayload(int skillIndex, int expectedUpgrades) im
     public static final StreamCodec<RegistryFriendlyByteBuf, UpgradeProgressionPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, UpgradeProgressionPayload::skillIndex,
             ByteBufCodecs.VAR_INT, UpgradeProgressionPayload::expectedUpgrades,
+            ByteBufCodecs.BOOL, UpgradeProgressionPayload::heartyAppetite,
             UpgradeProgressionPayload::new);
 
     public static UpgradeProgressionPayload border(int expansions) {
-        return new UpgradeProgressionPayload(WORLD_BORDER, expansions);
+        return new UpgradeProgressionPayload(WORLD_BORDER, expansions, false);
     }
 
-    public static UpgradeProgressionPayload attribute(Skill skill, int upgrades) {
-        return new UpgradeProgressionPayload(skill.ordinal(), upgrades);
+    public static UpgradeProgressionPayload attribute(Skill skill, int upgrades, boolean heartyAppetite) {
+        return new UpgradeProgressionPayload(skill.ordinal(), upgrades, heartyAppetite);
     }
 
     @Override
@@ -42,11 +43,11 @@ public record UpgradeProgressionPayload(int skillIndex, int expectedUpgrades) im
             return;
         }
         int index = payload.skillIndex();
-        if (index == WORLD_BORDER) {
+        if (index == WORLD_BORDER && !payload.heartyAppetite()) {
             WorldBorderProgression.expand(player, payload.expectedUpgrades());
         } else if (index >= 0 && index < SKILLS.length) {
             LevelData data = LevelData.get(player.serverLevel());
-            if (data.upgradeAttribute(player.getUUID(), SKILLS[index], payload.expectedUpgrades())) {
+            if (data.upgradeAttribute(player.getUUID(), SKILLS[index], payload.heartyAppetite(), payload.expectedUpgrades())) {
                 TalentEvents.applyTalents(player, data);
             }
             LevelProgress.syncAll(player, data);

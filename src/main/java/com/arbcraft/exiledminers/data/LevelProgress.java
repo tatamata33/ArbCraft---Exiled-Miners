@@ -27,6 +27,7 @@ public final class LevelProgress {
             ByteBufCodecs.BOOL, LevelData.Entry::talentUnlocked,
             ByteBufCodecs.BOOL, LevelData.Entry::heartyAppetiteUnlocked,
             ByteBufCodecs.VAR_INT, LevelData.Entry::attributeUpgrades,
+            ByteBufCodecs.VAR_INT, LevelData.Entry::appetiteUpgrades,
             LevelData.Entry::new);
 
     private static final StreamCodec<RegistryFriendlyByteBuf, View> CODEC = StreamCodec.composite(

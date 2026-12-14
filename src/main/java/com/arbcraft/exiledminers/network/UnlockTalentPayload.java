@@ -34,7 +34,7 @@ public record UnlockTalentPayload(int skillIndex, boolean heartyAppetite, boolea
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("5")
+        event.registrar("6")
                 .playToServer(TYPE, CODEC, UnlockTalentPayload::handle)
                 .playToServer(UpgradeProgressionPayload.TYPE, UpgradeProgressionPayload.CODEC,
                         UpgradeProgressionPayload::handle);

@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.EnumMap;
@@ -25,8 +26,13 @@ public class LevelData extends SavedData {
             .iterate(100, xp -> xp < MAX_XP_REQUIREMENT, LevelData::nextXpRequirement)
             .toArray();
 
-    public record Entry(int level, int xp, boolean talentUnlocked, boolean heartyAppetiteUnlocked, int attributeUpgrades) {
-        public static final Entry INITIAL = new Entry(0, 0, false, false, 0);
+    public record Entry(int level, int xp, boolean talentUnlocked, boolean heartyAppetiteUnlocked,
+                        int attributeUpgrades, int appetiteUpgrades) {
+        public static final Entry INITIAL = new Entry(0, 0, false, false, 0, 0);
+
+        public int upgrades(boolean heartyAppetite) {
+            return heartyAppetite ? appetiteUpgrades : attributeUpgrades;
+        }
     }
 
     private static final class PlayerProgress {
@@ -37,6 +43,9 @@ public class LevelData extends SavedData {
 
     private final Map<UUID, PlayerProgress> players = new HashMap<>();
     private int borderExpansions = -1;
+    private int borderInitialSize = 10;
+    private int borderStep = 1;
+    private double suspendedWidth;
 
     // ---- access -------------------------------------------------------
 
@@ -89,7 +98,7 @@ public class LevelData extends SavedData {
             xp -= (long) levelsGained * MAX_XP_REQUIREMENT;
         }
         return new Entry(level, (int) Math.min(xp, xpForNext(level) - 1L),
-                entry.talentUnlocked(), entry.heartyAppetiteUnlocked(), entry.attributeUpgrades());
+                entry.talentUnlocked(), entry.heartyAppetiteUnlocked(), entry.attributeUpgrades(), entry.appetiteUpgrades());
     }
 
     public int skillPoints(UUID id) {
@@ -128,34 +137,59 @@ public class LevelData extends SavedData {
         }
         player.skills.put(skill, new Entry(entry.level(), entry.xp(),
                 !heartyAppetite || entry.talentUnlocked(), heartyAppetite || entry.heartyAppetiteUnlocked(),
-                entry.attributeUpgrades()));
+                entry.attributeUpgrades(), entry.appetiteUpgrades()));
         setDirty();
         return true;
     }
 
-    public boolean upgradeAttribute(UUID id, Skill skill, int expectedUpgrades) {
+    public boolean upgradeAttribute(UUID id, Skill skill, boolean heartyAppetite, int expectedUpgrades) {
         PlayerProgress player = players.get(id);
-        if (player == null || player.skillPoints == 0) {
+        if (player == null || player.skillPoints == 0 || (heartyAppetite && skill != Skill.ADVENTURING)) {
             return false;
         }
         Entry entry = getEntry(id, skill);
-        if (entry.attributeUpgrades() != expectedUpgrades || entry.attributeUpgrades() >= Skill.MAX_ATTRIBUTE_UPGRADES) {
+        int upgrades = entry.upgrades(heartyAppetite);
+        if (upgrades != expectedUpgrades || upgrades >= Skill.MAX_ATTRIBUTE_UPGRADES) {
             return false;
         }
         player.skillPoints--;
         player.skills.put(skill, new Entry(entry.level(), entry.xp(), entry.talentUnlocked(),
-                entry.heartyAppetiteUnlocked(), entry.attributeUpgrades() + 1));
+                entry.heartyAppetiteUnlocked(), heartyAppetite ? entry.attributeUpgrades() : upgrades + 1,
+                heartyAppetite ? upgrades + 1 : entry.appetiteUpgrades()));
         setDirty();
         return true;
     }
 
-    public boolean initializeBorder() {
-        if (borderExpansions >= 0) {
-            return false;
+    public void configureBorder(ServerLevel overworld) {
+        var border = overworld.getWorldBorder();
+        if (!BorderConfig.ENABLED.getAsBoolean()) {
+            if (borderExpansions >= 0 && suspendedWidth == 0) {
+                suspendedWidth = border.getLerpTarget();
+                border.setSize(WorldBorder.MAX_SIZE);
+                setDirty();
+            }
+            return;
         }
-        borderExpansions = 0;
+        int initial = BorderConfig.INITIAL_SIZE.getAsInt();
+        int step = BorderConfig.SIZE_INCREASE.getAsInt();
+        boolean firstStart = borderExpansions < 0;
+        if (firstStart) {
+            var spawn = overworld.getSharedSpawnPos();
+            border.setCenter(spawn.getX(), spawn.getZ());
+            borderExpansions = 0;
+        }
+        if (firstStart || initial != borderInitialSize || step != borderStep) {
+            border.setSize(Math.min(WorldBorder.MAX_SIZE,
+                    initial + (double) step * borderExpansions));
+        } else if (suspendedWidth > 0) {
+            border.setSize(suspendedWidth);
+        } else {
+            return;
+        }
+        suspendedWidth = 0;
+        borderInitialSize = initial;
+        borderStep = step;
         setDirty();
-        return true;
     }
 
     public int borderExpansions() {
@@ -189,6 +223,9 @@ public class LevelData extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt("borderExpansions", borderExpansions);
+        tag.putInt("borderInitialSize", borderInitialSize);
+        tag.putInt("borderStep", borderStep);
+        tag.putDouble("suspendedWidth", suspendedWidth);
         ListTag list = new ListTag();
         for (Map.Entry<UUID, PlayerProgress> savedPlayer : players.entrySet()) {
             PlayerProgress player = savedPlayer.getValue();
@@ -206,6 +243,7 @@ public class LevelData extends SavedData {
                 entry.putInt("attributeTier", progress.attributeUpgrades());
                 if (skill == Skill.ADVENTURING) {
                     entry.putBoolean("heartyAppetiteUnlocked", progress.heartyAppetiteUnlocked());
+                    entry.putInt("appetiteUpgrades", progress.appetiteUpgrades());
                 }
                 skills.put(skill.id(), entry);
             });
@@ -218,6 +256,11 @@ public class LevelData extends SavedData {
 
     public static LevelData load(CompoundTag tag, HolderLookup.Provider registries) {
         LevelData data = new LevelData();
+        if (tag.contains("borderInitialSize")) {
+            data.borderInitialSize = tag.getInt("borderInitialSize");
+            data.borderStep = tag.getInt("borderStep");
+            data.suspendedWidth = tag.getDouble("suspendedWidth");
+        }
         if (tag.contains("borderExpansions", Tag.TAG_INT)) {
             data.borderExpansions = Math.max(-1, tag.getInt("borderExpansions"));
         }
@@ -250,6 +293,7 @@ public class LevelData extends SavedData {
         int xp = Math.max(0, tag.getInt("xp"));
         int upgrades = Math.clamp(tag.getInt("attributeTier"), 0, Skill.MAX_ATTRIBUTE_UPGRADES);
         return advance(new Entry(level, xp, tag.getBoolean("talentUnlocked"),
-                tag.getBoolean("heartyAppetiteUnlocked"), upgrades), xp);
+                tag.getBoolean("heartyAppetiteUnlocked"), upgrades,
+                Math.clamp(tag.getInt("appetiteUpgrades"), 0, Skill.MAX_ATTRIBUTE_UPGRADES)), xp);
     }
 }

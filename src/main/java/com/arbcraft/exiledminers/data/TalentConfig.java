@@ -24,8 +24,8 @@ public final class TalentConfig {
         HEARTY_APPETITE_REQUIRED_LEVEL = adventuring
                 .comment("Minimum Adventuring level required to unlock Hearty Appetite.")
                 .defineInRange("heartyAppetiteRequiredLevel", DEFAULT_HEARTY_APPETITE_LEVEL, 1, Integer.MAX_VALUE);
-        SETTINGS.put(Skill.ADVENTURING, create(adventuring, "movementSpeedPercent", 5, 100,
-                "Bonus movement speed in percent while food level is greater than " + FOOD_LEVEL_THRESHOLD + "."));
+        SETTINGS.put(Skill.ADVENTURING, create(adventuring, "exhaustionReductionPercent", 5, 100,
+                "Well Fed reduces exhaustion by this percent while food is above " + FOOD_LEVEL_THRESHOLD + "."));
         SETTINGS.put(Skill.ARCHERY, create("arrowsPerKill", 1, 64, "Normal arrows granted per mob killed with an arrow."));
     }
 

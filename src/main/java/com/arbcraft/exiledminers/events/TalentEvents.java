@@ -21,7 +21,6 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public final class TalentEvents {
     private static final ResourceLocation MINING_SPEED = id("talent_mining_speed");
     private static final ResourceLocation ATTACK_SPEED = id("talent_attack_speed");
-    private static final ResourceLocation MOVEMENT_SPEED = id("talent_movement_speed");
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
@@ -30,7 +29,6 @@ public final class TalentEvents {
         }
         LevelData data = LevelData.get(player.serverLevel());
         updateFoodCapacity(player, data);
-        updateMovement(player, data);
         if (player.tickCount % 20 == 0) {
             updateMiningAndFighting(player, data);
             LevelProgress.syncAll(player, data);
@@ -40,12 +38,16 @@ public final class TalentEvents {
     public static void applyTalents(ServerPlayer player, LevelData data) {
         updateMiningAndFighting(player, data);
         updateFoodCapacity(player, data);
-        updateMovement(player, data);
     }
 
     private static void updateFoodCapacity(ServerPlayer player, LevelData data) {
         LevelData.Entry adventuring = data.getEntry(player.getUUID(), Skill.ADVENTURING);
-        ((FoodCapacity) player.getFoodData()).arbcraft$setFoodCapacity(FoodCapacity.fromAdventuring(adventuring));
+        FoodCapacity food = (FoodCapacity) player.getFoodData();
+        food.arbcraft$setFoodCapacity(FoodCapacity.fromAdventuring(adventuring));
+        int reduction = adventuring.talentUnlocked() ? TalentConfig.bonus(Skill.ADVENTURING) : 0;
+        // Each upgrade adds 1% efficiency, with diminishing returns on exhaustion saved.
+        int efficiency = Skill.ADVENTURING.attributeBonus(adventuring.attributeUpgrades());
+        food.arbcraft$setExhaustionMultiplier((100F - reduction) / (100F + efficiency));
     }
 
     static void rewardArrowKill(ServerPlayer player, LevelData data) {
@@ -64,15 +66,6 @@ public final class TalentEvents {
                 attributeAndTalentBonus(player, data, Skill.MINING));
         updateModifier(player.getAttribute(Attributes.ATTACK_SPEED), ATTACK_SPEED,
                 attributeAndTalentBonus(player, data, Skill.FIGHTING));
-    }
-
-    private static void updateMovement(ServerPlayer player, LevelData data) {
-        LevelData.Entry entry = data.getEntry(player.getUUID(), Skill.ADVENTURING);
-        int percent = Skill.ADVENTURING.attributeBonus(entry.attributeUpgrades());
-        if (entry.talentUnlocked() && player.getFoodData().getFoodLevel() > TalentConfig.FOOD_LEVEL_THRESHOLD) {
-            percent += TalentConfig.bonus(Skill.ADVENTURING);
-        }
-        updateModifier(player.getAttribute(Attributes.MOVEMENT_SPEED), MOVEMENT_SPEED, percent);
     }
 
     private static int attributeAndTalentBonus(ServerPlayer player, LevelData data, Skill skill) {

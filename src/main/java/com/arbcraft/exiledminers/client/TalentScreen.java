@@ -1,5 +1,6 @@
 package com.arbcraft.exiledminers.client;
 
+import com.arbcraft.exiledminers.data.BorderConfig;
 import com.arbcraft.exiledminers.data.LevelData;
 import com.arbcraft.exiledminers.data.LevelProgress;
 import com.arbcraft.exiledminers.data.Skill;
@@ -61,7 +62,11 @@ public final class TalentScreen extends Screen {
         left = (width - panelWidth) / 2;
         top = (height - PANEL_HEIGHT) / 2;
         Component borderLabel = Component.translatable(BORDER + "tab");
-        int borderTabWidth = font.width(borderLabel) + 10;
+        boolean borderEnabled = BorderConfig.ENABLED.getAsBoolean();
+        int borderTabWidth = borderEnabled ? font.width(borderLabel) + 10 : 0;
+        if (!borderEnabled && selected == null) {
+            selected = Skill.MINING;
+        }
         int skillLabelsWidth = 0;
         for (Skill skill : SKILLS) {
             skillLabelsWidth += font.width(skill.displayName());
@@ -78,6 +83,7 @@ public final class TalentScreen extends Screen {
         }
         borderTab = addRenderableWidget(Button.builder(borderLabel, button -> select(null))
                 .bounds(left + panelWidth - 10 - borderTabWidth, top + 32, borderTabWidth, 20).build());
+        borderTab.visible = borderEnabled;
         addRenderableWidget(Button.builder(Component.literal("×"), button -> onClose())
                 .bounds(left + panelWidth - 26, top + 8, 16, 16).build());
         int talentTabWidth = (panelWidth - 24) / 2;
@@ -98,7 +104,8 @@ public final class TalentScreen extends Screen {
         upgradeAttributeButton = addRenderableWidget(Button.builder(Component.literal("+"), button -> {
                     LevelProgress.View view = currentView();
                     if (view != null) {
-                        PacketDistributor.sendToServer(UpgradeProgressionPayload.attribute(selected, view.progress().attributeUpgrades()));
+                        PacketDistributor.sendToServer(UpgradeProgressionPayload.attribute(selected,
+                                view.progress().upgrades(heartyAppetite), heartyAppetite));
                     }
                 }).tooltip(Tooltip.create(Component.translatable(ATTRIBUTE + "cost")))
                 .bounds(left + panelWidth - 14 - UPGRADE_BUTTON_SIZE,
@@ -147,7 +154,7 @@ public final class TalentScreen extends Screen {
         }
         LevelProgress.View view = currentView();
         upgradeAttributeButton.active = view != null && view.skillPoints() > 0
-                && view.progress().attributeUpgrades() < Skill.MAX_ATTRIBUTE_UPGRADES;
+                && view.progress().upgrades(heartyAppetite) < Skill.MAX_ATTRIBUTE_UPGRADES;
         unlockButton.active = view != null && !unlocked(view.progress())
                 && (view.progress().level() >= requiredLevel(view) || view.skillPoints() > 0);
         if (view == null) {
@@ -258,7 +265,7 @@ public final class TalentScreen extends Screen {
         int badgeLeft = upgradeAttributeButton.getX() - badgeWidth - 6;
         graphics.drawWordWrap(font, description, nodeLeft + 36, nodeTop + 22,
                 badgeLeft - (nodeLeft + 36) - 6, TEXT_COLOR);
-        renderAttributeTier(graphics, progress.attributeUpgrades(), badgeLeft, badgeWidth);
+        renderAttributeTier(graphics, progress.upgrades(heartyAppetite), badgeLeft, badgeWidth);
     }
 
     private void renderAttributeTier(GuiGraphics graphics, int upgrades, int badgeLeft, int badgeWidth) {
