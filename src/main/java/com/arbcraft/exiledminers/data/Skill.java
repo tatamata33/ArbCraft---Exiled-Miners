@@ -4,17 +4,17 @@ import net.minecraft.network.chat.Component;
 
 public enum Skill {
     MINING("mining", 1),
-    FIGHTING("fighting", 2),
+    FIGHTING("fighting", 0.05F),
     ADVENTURING("adventuring", 1),
-    ARCHERY("archery", 2);
+    ARCHERY("archery", 0.05F);
 
     public static final int UPGRADES_PER_ATTRIBUTE_TIER = 100;
     public static final int MAX_ATTRIBUTE_UPGRADES = 10 * UPGRADES_PER_ATTRIBUTE_TIER;
 
     private final String id;
-    private final int attributePercentPerUpgrade;
+    private final float attributePercentPerUpgrade;
 
-    Skill(String id, int attributePercentPerUpgrade) {
+    Skill(String id, float attributePercentPerUpgrade) {
         this.id = id;
         this.attributePercentPerUpgrade = attributePercentPerUpgrade;
     }
@@ -27,7 +27,7 @@ public enum Skill {
         return Component.translatable("arbcraftexiledminers.skill." + id);
     }
 
-    public int attributeBonus(int upgrades) {
+    public float attributeBonus(int upgrades) {
         return attributePercentPerUpgrade * upgrades;
     }
 }

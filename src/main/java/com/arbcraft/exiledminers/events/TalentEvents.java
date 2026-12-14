@@ -46,7 +46,7 @@ public final class TalentEvents {
         food.arbcraft$setFoodCapacity(FoodCapacity.fromAdventuring(adventuring));
         int reduction = adventuring.talentUnlocked() ? TalentConfig.bonus(Skill.ADVENTURING) : 0;
         // Each upgrade adds 1% efficiency, with diminishing returns on exhaustion saved.
-        int efficiency = Skill.ADVENTURING.attributeBonus(adventuring.attributeUpgrades());
+        float efficiency = Skill.ADVENTURING.attributeBonus(adventuring.attributeUpgrades());
         food.arbcraft$setExhaustionMultiplier((100F - reduction) / (100F + efficiency));
     }
 
@@ -68,7 +68,7 @@ public final class TalentEvents {
                 attributeAndTalentBonus(player, data, Skill.FIGHTING));
     }
 
-    private static int attributeAndTalentBonus(ServerPlayer player, LevelData data, Skill skill) {
+    private static float attributeAndTalentBonus(ServerPlayer player, LevelData data, Skill skill) {
         LevelData.Entry entry = data.getEntry(player.getUUID(), skill);
         return skill.attributeBonus(entry.attributeUpgrades()) + (entry.talentUnlocked() ? TalentConfig.bonus(skill) : 0);
     }
@@ -77,7 +77,7 @@ public final class TalentEvents {
         return data.getEntry(player.getUUID(), skill).talentUnlocked() ? TalentConfig.bonus(skill) : 0;
     }
 
-    private static void updateModifier(AttributeInstance attribute, ResourceLocation id, int percent) {
+    private static void updateModifier(AttributeInstance attribute, ResourceLocation id, float percent) {
         if (attribute == null) {
             return;
         }
